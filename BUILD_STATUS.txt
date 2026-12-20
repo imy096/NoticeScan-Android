@@ -1,0 +1,4 @@
+Status: source project prepared, not compiled.
+Android SDK, NDK, Gradle distribution and dependency repositories were unavailable in the preparation environment.
+Unit tests are supplied, not run.
+No APK is included. Run the GitHub Actions build and real-device tests before distribution.
