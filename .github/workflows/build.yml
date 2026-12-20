@@ -4,37 +4,30 @@ on:
   push:
     branches: [main, master]
 permissions:
-  contents: write
+  contents: read
 jobs:
   apk:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
-      - name: Install source tree from initial archive
-        shell: bash
-        run: |
-          if [[ ! -f app/build.gradle ]]; then
-            tmp="$(mktemp -d)"
-            unzip -q NoticeScan_Android_v1.0_Source.zip -d "$tmp"
-            # Preserve this workflow, and unpack the full native project.
-            rm -rf "$tmp/NoticeScan_Android/.github"
-            cp -a "$tmp/NoticeScan_Android/." .
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add app .gitignore build.gradle gradle.properties settings.gradle prepare_whisper.sh PREPARER_WHISPER_WINDOWS.bat README.md BUILD_STATUS.txt
-            git commit -m "Unpack native NoticeScan Android source"
-            if ! git push origin "HEAD:${GITHUB_REF_NAME}"; then
-              echo "::warning::Could not publish unpacked source; building it from the archive."
-            fi
-          fi
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
-      - name: Install Android SDK, NDK and CMake
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+      - name: Install missing Android SDK packages
+        shell: bash
+        run: |
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$sdk"
+          pkgs=()
+          [[ -f "$ANDROID_HOME/platforms/android-35/android.jar" ]] || pkgs+=("platforms;android-35")
+          [[ -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" ]] || pkgs+=("build-tools;35.0.0")
+          [[ -f "$ANDROID_HOME/ndk/27.2.12479018/source.properties" ]] || pkgs+=("ndk;27.2.12479018")
+          [[ -x "$ANDROID_HOME/cmake/3.22.1/bin/cmake" ]] || pkgs+=("cmake;3.22.1")
+          if (( ${#pkgs[@]} > 0 )); then
+            "$sdk" "${pkgs[@]}"
+          fi
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
